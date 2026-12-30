@@ -1,0 +1,47 @@
+name: Unpack Kiro skills
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract bundle into .kiro/skills
+        run: |
+          set -eux
+          rm -rf /tmp/kiro
+          mkdir -p /tmp/kiro .kiro/skills
+          unzip -q kiro-skills-bundle-20261230.zip -d /tmp/kiro
+          find /tmp/kiro -maxdepth 3 | sort
+          SRC=/tmp/kiro
+          if [ -d /tmp/kiro/.kiro/skills ]; then
+            SRC=/tmp/kiro/.kiro/skills
+          elif [ -d /tmp/kiro/skills ]; then
+            SRC=/tmp/kiro/skills
+          elif [ "$(find /tmp/kiro -mindepth 1 -maxdepth 1 | wc -l)" = "1" ]; then
+            ONLY=$(find /tmp/kiro -mindepth 1 -maxdepth 1 -type d)
+            if [ -n "$ONLY" ] && [ -d "$ONLY/.kiro/skills" ]; then
+              SRC="$ONLY/.kiro/skills"
+            elif [ -n "$ONLY" ] && [ -d "$ONLY/skills" ]; then
+              SRC="$ONLY/skills"
+            elif [ -n "$ONLY" ] && [ ! -f "$ONLY/SKILL.md" ]; then
+              SRC="$ONLY"
+            fi
+          fi
+          echo "SRC=$SRC"
+          cp -a "$SRC"/. .kiro/skills/
+          rm -rf .kiro/skills/__MACOSX
+          find .kiro/skills -name .DS_Store -delete
+          rm -f kiro-skills-bundle-20261230.zip
+          find .kiro/skills -mindepth 1 -maxdepth 1 | sort
+          ls -1 .kiro/skills | wc -l
+          find .kiro/skills -type f | wc -l
+      - name: Commit extracted skills
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add Kiro skills bundle under .kiro/skills"
+          git push
